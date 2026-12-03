@@ -1,470 +1,353 @@
+import streamlit as st
 import pandas as pd
 import plotly.express as px
-import streamlit as st
 
+# ---------------------------------------------------------
+# 1. CONFIGURACIÓN DE LA PÁGINA (SIEMPRE PRIMERO)
+# ---------------------------------------------------------
 st.set_page_config(
-    page_title="Gestión y Monitoreo de Tratamiento de Aguas",
+    page_title="Monitoreo de Agua Potable",
     page_icon="💧",
     layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-CSV_URL = (
-    "https://raw.githubusercontent.com/marianaperezvelez22-spec/proyecto-aula/refs/heads/main/Tratamiento_de_Aguas_20261127.csv"
-)
+# ---------------------------------------------------------
+# 2. ESTILOS CSS PARA TARJETAS (#A6C8E2) Y DISEÑO LIMPIO
+# ---------------------------------------------------------
+st.markdown("""
+<style>
+    .tarjeta-info {
+        background-color: #A6C8E2;
+        padding: 20px;
+        border-radius: 12px;
+        color: #0D2137;
+        height: 100%;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
+        border-left: 6px solid #1B4965;
+    }
+    .tarjeta-info h4 {
+        color: #081829;
+        margin-top: 0;
+        margin-bottom: 10px;
+        font-size: 1.15rem;
+        font-weight: 800;
+    }
+    .tarjeta-info ul {
+        padding-left: 18px;
+        margin: 0;
+        font-size: 0.94rem;
+        line-height: 1.45;
+    }
+    .tarjeta-info li {
+        margin-bottom: 7px;
+    }
+    div[data-testid="stMetric"] {
+        background-color: #F4F9FD;
+        border: 1px solid #D6E6F2;
+        border-left: 5px solid #2B6CB0;
+        padding: 12px 16px;
+        border-radius: 10px;
+    }
+</style>
+""", unsafe_allow_html=True)
 
-PALETA_AGUA = ["#005A9C", "#60C1E5", "#1B365D", "#2A9D8F", "#48CAE4", "#0077B6"]
+# ---------------------------------------------------------
+# 3. TÍTULO Y 3 COLUMNAS CON TARJETAS #A6C8E2 (ARRIBA SIEMPRE)
+# ---------------------------------------------------------
+st.title("💧 Tablero de Gestión y Monitoreo de Agua Potable")
+st.markdown("Análisis técnico, operativo y territorial de los sistemas de potabilización.")
 
+col1, col2, col3 = st.columns(3, gap="medium")
 
+with col1:
+    st.markdown("""
+    <div class="tarjeta-info">
+        <h4>🌍 Seguimiento Ambiental y Territorial</h4>
+        <ul>
+            <li><b>Enfoque:</b> Sostenibilidad del recurso y equidad geográfica.</li>
+            <li><b>Dato clave:</b> Georreferenciación exacta mediante código DANE (DIVIPOLA).</li>
+            <li><b>Objetivo:</b> Identificar brechas regionales y evaluar la resiliencia de las plantas frente al cambio climático y la disponibilidad hídrica.</li>
+        </ul>
+    </div>
+    """, unsafe_allow_html=True)
+
+with col2:
+    st.markdown("""
+    <div class="tarjeta-info">
+        <h4>⚙️ Operación de Sistemas e Infraestructura</h4>
+        <ul>
+            <li><b>Enfoque:</b> Desempeño técnico y capacidad instalada.</li>
+            <li><b>Dato clave:</b> Relación entre Volumen Tratado (<i>m³</i>) y Caudal de Diseño (<i>l/s</i>).</li>
+            <li><b>Objetivo:</b> Detectar plantas subutilizadas o sistemas operando al límite de su capacidad frente al crecimiento poblacional.</li>
+        </ul>
+    </div>
+    """, unsafe_allow_html=True)
+
+with col3:
+    st.markdown("""
+    <div class="tarjeta-info">
+        <h4>🧪 Evaluación de la Calidad y Cumplimiento</h4>
+        <ul>
+            <li><b>Enfoque:</b> Seguridad sanitaria y control institucional.</li>
+            <li><b>Dato clave:</b> Trazabilidad por operador mediante ID Prestador y sistema específico.</li>
+            <li><b>Objetivo:</b> Garantizar que el agua captada cumpla estándares de potabilización para proteger la salud pública.</li>
+        </ul>
+    </div>
+    """, unsafe_allow_html=True)
+
+st.markdown("---")
+
+# ---------------------------------------------------------
+# 4. CARGA Y LIMPIEZA DE DATOS
+# ---------------------------------------------------------
 @st.cache_data
-def cargar_datos(url: str) -> pd.DataFrame:
-  df = pd.read_csv(url)
-  df.columns = [str(col).strip() for col in df.columns]
+def cargar_datos():
+    # =========================================================================
+    # IMPORTANTE: Si vas a cargar tu CSV o Excel real, descomenta la línea
+    # correspondiente y borra el bloque de 'datos_prueba':
+    # df = pd.read_csv("tu_archivo.csv")
+    # df = pd.read_excel("tu_archivo.xlsx")
+    # =========================================================================
+    datos_prueba = {
+        "ID prestador": ["PR-101", "PR-102", "PR-103", "PR-104", "PR-105", "PR-101", "PR-106", "PR-107"],
+        "prestador": [
+            "EPM E.S.P.", "Acueducto de Bogotá", "EMCALI E.I.C.E.", "Triple A S.A.",
+            "Aguas Regionales EPM", "EPM E.S.P.", "Aguas de Manizales", "Empopasto S.A."
+        ],
+        "volumen tratado": [450000.0, 980000.0, 620000.0, 510000.0, 145000.0, 85000.0, 230000.0, 195000.0],
+        "codigo dane": ["05001", "11001", "76001", "08001", "05045", "05310", "17001", "52001"],
+        "departamento": [
+            "Antioquia", "Bogotá D.C.", "Valle del Cauca", "Atlántico",
+            "Antioquia", "Antioquia", "Caldas", "Nariño"
+        ],
+        "municipio": [
+            "Medellín", "Bogotá", "Cali", "Barranquilla",
+            "Apartadó", "Gómez Plata", "Manizales", "Pasto"
+        ],
+        "nombre del sistema potable": [
+            "PTAP Manantiales", "PTAP Tibitoc", "PTAP Puerto Mallarino", "PTAP Las Flores",
+            "PTAP Apartadó", "PTAP Gómez Plata", "PTAP Luis Prieto Gómez", "PTAP Centenario"
+        ],
+        "caudal de diseño": [6500.0, 10500.0, 6600.0, 5200.0, 420.0, 180.0, 980.0, 750.0]
+    }
+    return pd.DataFrame(datos_prueba)
 
-  for col in df.columns:
-    if df[col].dtype == "object":
-      limpio = (
-          df[col]
-          .astype(str)
-          .str.replace(",", ".", regex=False)
-          .str.replace("%", "", regex=False)
-          .str.strip()
-      )
-      convertido = pd.to_numeric(limpio, errors="coerce")
-      if convertido.notna().sum() > len(df) * 0.5:
-        df[col] = convertido
+df = cargar_datos()
 
-  return df
+# Normalizar nombres de columnas (elimina espacios accidentales al inicio/fin)
+df.columns = df.columns.str.strip()
 
+# Asegurar tipos de datos correctos para evitar cualquier error de ejecución
+for col_texto in ["ID prestador", "prestador", "codigo dane", "departamento", "municipio", "nombre del sistema potable"]:
+    if col_texto in df.columns:
+        df[col_texto] = df[col_texto].astype(str).str.strip()
 
-def estilizar_barras(fig, titulo: str, eje_y: str, alto: int = 600):
-  fig.update_layout(
-      title={"text": titulo, "font": {"size": 21, "color": "#1B365D"}},
-      height=alto,
-      paper_bgcolor="#FFFFFF",
-      plot_bgcolor="#FFFFFF",
-      font={"size": 14, "color": "#1B365D"},
-      margin={"l": 70, "r": 50, "t": 80, "b": 80},
-      showlegend=False,
-  )
-  fig.update_traces(
-      texttemplate="%{y:,.2f}",
-      textposition="outside",
-      cliponaxis=False,
-      marker_line_width=0,
-  )
-  fig.update_xaxes(
-      title_font={"size": 15, "color": "#1B365D"},
-      tickfont={"size": 13},
-      showgrid=False,
-  )
-  fig.update_yaxes(
-      title=eje_y,
-      title_font={"size": 15, "color": "#1B365D"},
-      tickfont={"size": 13},
-      showgrid=True,
-      gridcolor="#E6EEF2",
-  )
-  return fig
+for col_num in ["volumen tratado", "caudal de diseño"]:
+    if col_num in df.columns:
+        df[col_num] = pd.to_numeric(df[col_num], errors="coerce").fillna(0.0)
 
+# ---------------------------------------------------------
+# 5. FILTROS EN LA BARRA LATERAL IZQUIERDA (8 FILTROS)
+# ---------------------------------------------------------
+st.sidebar.header("🔍 Filtros de Búsqueda")
+st.sidebar.caption("Filtra los indicadores y gráficas de la pantalla principal.")
 
-def estilizar_circular(fig, titulo: str, alto: int = 600):
-  fig.update_layout(
-      title={"text": titulo, "font": {"size": 21, "color": "#1B365D"}},
-      height=alto,
-      paper_bgcolor="#FFFFFF",
-      font={"size": 14, "color": "#1B365D"},
-      margin={"l": 40, "r": 40, "t": 80, "b": 40},
-      legend={"font": {"size": 14}},
-  )
-  fig.update_traces(
-      textposition="inside",
-      textinfo="percent+label+value",
-      textfont={"size": 13},
-      pull=[0.02] * 20,
-  )
-  return fig
-
-
-def render_encabezado_y_pilares():
-  st.markdown(
-      """
-        <div class="encabezado-principal">
-            <h1 class="titulo-app">💧 GESTION Y MONITOREO DE TRATAMIENTO DE AGUAS</h1>
-            <p class="subtitulo-app">• sistema de Análisis y Control del Tratamiento de Aguas</p>
-            <p class="subencabezado-app">• 🌿 Seguimiento ambiental, ⚙️ operación de sistemas y 🧪 evaluación de la calidad del recurso hídrico</p>
-            <hr class="divisor-azul">
-        </div>
-        """,
-      unsafe_allow_html=True,
-  )
-
-  col1, col2 = st.columns(2, gap="medium")
-  with col1:
-    st.markdown(
-        """
-            <div class="tarjeta-agua">
-                <h3 class="tarjeta-titulo">• 🌿 Sostenibilidad</h3>
-                <p class="tarjeta-texto">
-                    Promover el uso responsable del recurso hídrico y la eficiencia de los sistemas de tratamiento para reducir el impacto ambiental en fuentes receptoras y comunidades
-                </p>
-            </div>
-            """,
-        unsafe_allow_html=True,
-    )
-  with col2:
-    st.markdown(
-        """
-            <div class="tarjeta-agua">
-                <h3 class="tarjeta-titulo">• ⚙️ Eficiencia</h3>
-                <p class="tarjeta-texto">
-                    Evaluar el desempeño operativo y la capacidad de remoción de contaminantes en los procesos de tratamiento para asegurar resultados confiables y normativos.
-                </p>
-            </div>
-            """,
-        unsafe_allow_html=True,
-    )
-
-
-def render_seccion_barras(df_filtrado, columnas_numericas, columnas_categoricas):
-  st.markdown(
-      """
-        <h2 class="encabezado-seccion">• 📊 Indicadores Operativos y Calidad del Agua</h2>
-        <p class="subencabezado-grafico">• 📈 Comparación en Gráfico de Barras</p>
-        """,
-      unsafe_allow_html=True,
-  )
-
-  if not columnas_numericas:
-    st.info(
-        "El archivo CSV no contiene columnas numéricas para graficar en barras."
-    )
-    return
-
-  c_ctrl1, c_ctrl2, c_ctrl3 = st.columns(3)
-  with c_ctrl1:
-    var_bar = st.selectbox(
-        "Indicador numérico:", options=columnas_numericas, key="var_bar"
-    )
-  with c_ctrl2:
-    operacion_bar = st.selectbox(
-        "Cálculo:",
-        options=["Promedio", "Suma", "Máximo", "Mínimo"],
-        key="operacion_bar",
-    )
-  with c_ctrl3:
-    cat_bar = st.selectbox(
-        "Agrupar por categoría:",
-        options=columnas_categoricas if columnas_categoricas else ["Registro"],
-        key="cat_bar",
-    )
-
-  if columnas_categoricas:
-    agrupado = df_filtrado.groupby(cat_bar, dropna=False)[var_bar]
-    if operacion_bar == "Promedio":
-      df_bar = agrupado.mean().reset_index()
-    elif operacion_bar == "Suma":
-      df_bar = agrupado.sum().reset_index()
-    elif operacion_bar == "Máximo":
-      df_bar = agrupado.max().reset_index()
-    else:
-      df_bar = agrupado.min().reset_index()
-
-    df_bar[cat_bar] = df_bar[cat_bar].fillna("Sin dato").astype(str)
-    df_bar = df_bar.sort_values(by=var_bar, ascending=False)
-
-    fig_bar = px.bar(
-        df_bar,
-        x=cat_bar,
-        y=var_bar,
-        color=cat_bar,
-        color_discrete_sequence=PALETA_AGUA,
-    )
-    titulo_bar = f"{operacion_bar} de {var_bar} por {cat_bar}"
-  else:
-    df_bar = df_filtrado[[var_bar]].dropna().head(20).reset_index()
-    df_bar["Registro"] = "Fila " + df_bar["index"].astype(str)
-    fig_bar = px.bar(
-        df_bar,
-        x="Registro",
-        y=var_bar,
-        color="Registro",
-        color_discrete_sequence=PALETA_AGUA,
-    )
-    titulo_bar = f"{operacion_bar} de {var_bar} (primeros 20 registros)"
-
-  fig_bar = estilizar_barras(
-      fig_bar,
-      titulo=titulo_bar,
-      eje_y=f"{operacion_bar} de {var_bar}",
-      alto=600,
-  )
-  st.plotly_chart(fig_bar, use_container_width=True)
-
-
-def render_seccion_circular(
-    df_filtrado, columnas_numericas, columnas_categoricas
-):
-  st.markdown(
-      """
-        <h2 class="encabezado-seccion">• 🥧 Distribución Porcentual y Composición</h2>
-        <p class="subencabezado-grafico">• 🔵 Gráfico Circular de Participación</p>
-        """,
-      unsafe_allow_html=True,
-  )
-
-  if not columnas_categoricas:
-    st.info(
-        "El archivo CSV no contiene columnas categóricas para el gráfico"
-        " circular."
-    )
-    return
-
-  p_ctrl1, p_ctrl2 = st.columns(2)
-  with p_ctrl1:
-    cat_pie = st.selectbox(
-        "Variable categórica:",
-        options=columnas_categoricas,
-        key="cat_pie",
-    )
-  with p_ctrl2:
-    opciones_pie = ["Conteo de registros"] + [
-        f"Suma de {c}" for c in columnas_numericas
-    ]
-    medida_pie = st.selectbox(
-        "Magnitud del gráfico circular:",
-        options=opciones_pie,
-        key="medida_pie",
-    )
-
-  serie_cat = df_filtrado[cat_pie].fillna("Sin dato").astype(str)
-  if medida_pie == "Conteo de registros":
-    df_pie = serie_cat.value_counts().reset_index()
-    df_pie.columns = [cat_pie, "Valor"]
-    titulo_pie = f"Participación de {cat_pie} (Conteo de registros)"
-  else:
-    col_num_pie = medida_pie.replace("Suma de ", "", 1)
-    df_pie = (
-        df_filtrado.assign(_cat=serie_cat)
-        .groupby("_cat", as_index=False)[col_num_pie]
-        .sum()
-        .rename(columns={"_cat": cat_pie, col_num_pie: "Valor"})
-    )
-    titulo_pie = f"Participación de {cat_pie} según {medida_pie}"
-
-  df_pie = df_pie[df_pie["Valor"] > 0]
-
-  if not df_pie.empty:
-    fig_pie = px.pie(
-        df_pie,
-        names=cat_pie,
-        values="Valor",
-        hole=0.32,
-        color_discrete_sequence=PALETA_AGUA,
-    )
-    fig_pie = estilizar_circular(fig_pie, titulo=titulo_pie, alto=600)
-    st.plotly_chart(fig_pie, use_container_width=True)
-  else:
-    st.info(
-        "No hay valores positivos para mostrar en el gráfico circular con la"
-        " selección actual."
-    )
-
-
-def render_seccion_datos(df_filtrado):
-  st.markdown(
-      """
-        <h2 class="encabezado-seccion">• 📋 Datos del Monitoreo</h2>
-        <p class="subencabezado-grafico">• 📄 Registros Filtrados y Descarga</p>
-        """,
-      unsafe_allow_html=True,
-  )
-
-  m1, m2, m3 = st.columns(3)
-  m1.metric("Registros filtrados", len(df_filtrado))
-  m2.metric("Columnas disponibles", len(df_filtrado.columns))
-  m3.metric(
-      "Celdas con datos completos",
-      int(df_filtrado.notna().sum().sum()),
-  )
-
-  st.dataframe(df_filtrado, use_container_width=True, height=450)
-
-  csv_descarga = df_filtrado.to_csv(index=False).encode("utf-8")
-  st.download_button(
-      label="⬇️ Descargar datos filtrados (CSV)",
-      data=csv_descarga,
-      file_name="Tratamiento_de_Aguas_filtrado.csv",
-      mime="text/csv",
-  )
-
-
-# ==========================================
-# ESTILOS GLOBALES
-# ==========================================
-st.markdown(
-    """
-    <style>
-        .stApp {
-            background-color: #FFF5F5;
-        }
-        [data-testid="stSidebar"] {
-            background-color: #EEF7FA;
-        }
-        .encabezado-principal {
-            margin-bottom: 1.5rem;
-        }
-        .titulo-app {
-            color: #1B365D;
-            font-weight: 700;
-            margin-bottom: 0.2rem;
-            line-height: 1.2;
-        }
-        .subtitulo-app {
-            color: #005A9C;
-            font-size: 1.25rem;
-            font-weight: 500;
-            margin-top: 0;
-            margin-bottom: 0.5rem;
-        }
-        .subencabezado-app {
-            color: #60C1E5;
-            font-size: 1.05rem;
-            font-weight: 500;
-            margin-top: 0;
-        }
-        .divisor-azul {
-            border: none;
-            border-top: 2px solid #005A9C;
-            margin-top: 0.8rem;
-            opacity: 0.3;
-        }
-        .tarjeta-agua {
-            background-color: #A0E0EF;
-            border-radius: 12px;
-            padding: 1.25rem 1.5rem;
-            border-left: 5px solid #005A9C;
-            height: 100%;
-            box-sizing: border-box;
-        }
-        .tarjeta-titulo {
-            color: #1B365D;
-            font-weight: 700;
-            margin-top: 0;
-            margin-bottom: 0.5rem;
-        }
-        .tarjeta-texto {
-            color: #0F2942;
-            font-size: 1rem;
-            line-height: 1.5;
-            margin-bottom: 0;
-        }
-        .encabezado-seccion {
-            color: #1B365D;
-            font-weight: 700;
-            margin-top: 2.2rem;
-            margin-bottom: 0.75rem;
-        }
-        .subencabezado-grafico {
-            color: #005A9C;
-            font-size: 1.2rem;
-            font-weight: 600;
-            margin-top: 1.2rem;
-            margin-bottom: 0.4rem;
-        }
-    </style>
-    """,
-    unsafe_allow_html=True,
+f_id_prestador = st.sidebar.multiselect(
+    "ID Prestador",
+    options=sorted(df["ID prestador"].unique())
 )
 
-# ==========================================
-# CARGA DE DATOS
-# ==========================================
-try:
-  df = cargar_datos(CSV_URL)
-except Exception as e:
-  st.error(f"Error al cargar el CSV desde GitHub: {e}")
-  st.stop()
+f_prestador = st.sidebar.multiselect(
+    "Prestador",
+    options=sorted(df["prestador"].unique())
+)
 
-if df.empty:
-  st.warning("El archivo CSV está vacío.")
-  st.stop()
+f_depto = st.sidebar.multiselect(
+    "Departamento",
+    options=sorted(df["departamento"].unique())
+)
 
-columnas_numericas = df.select_dtypes(include="number").columns.tolist()
-columnas_categoricas = [
-    c
-    for c in df.select_dtypes(include=["object", "category", "bool"]).columns
-    if 1 <= df[c].nunique(dropna=True) <= 60
-]
+f_muni = st.sidebar.multiselect(
+    "Municipio",
+    options=sorted(df["municipio"].unique())
+)
 
-# ==========================================
-# MENÚ LATERAL IZQUIERDO (NAVEGACIÓN + FILTROS)
-# ==========================================
-st.sidebar.markdown("## • 🧭 Menú de Navegación")
-seccion_activa = st.sidebar.radio(
-    "Ir a sección:",
-    options=[
-        "• 🏠 Todo el Tablero",
-        "• 📊 Indicadores y Barras",
-        "• 🥧 Distribución Circular",
-        "• 📋 Datos y Descarga",
-    ],
-    key="menu_navegacion",
+f_dane = st.sidebar.multiselect(
+    "Código DANE (DIVIPOLA)",
+    options=sorted(df["codigo dane"].unique())
+)
+
+f_sistema = st.sidebar.multiselect(
+    "Nombre del Sistema Potable",
+    options=sorted(df["nombre del sistema potable"].unique())
 )
 
 st.sidebar.markdown("---")
-st.sidebar.markdown("## • 🎛️ Filtros de Monitoreo")
-st.sidebar.caption(f"Total de registros cargados: {len(df)}")
+st.sidebar.subheader("📏 Rangos Técnicos")
 
-df_filtrado = df.copy()
-if columnas_categoricas:
-  col_filtro = st.sidebar.selectbox(
-      "Variable de filtro principal:",
-      options=columnas_categoricas,
-  )
-  valores_disponibles = sorted(
-      df[col_filtro].dropna().astype(str).unique().tolist()
-  )
-  valores_seleccionados = st.sidebar.multiselect(
-      f"Valores de {col_filtro}:",
-      options=valores_disponibles,
-      default=valores_disponibles,
-  )
-  if valores_seleccionados:
-    df_filtrado = df_filtrado[
-        df_filtrado[col_filtro].astype(str).isin(valores_seleccionados)
-    ]
-  else:
-    df_filtrado = df_filtrado.iloc[0:0]
+# Slider seguro para Volumen Tratado
+v_min, v_max = float(df["volumen tratado"].min()), float(df["volumen tratado"].max())
+if v_min < v_max:
+    rango_vol = st.sidebar.slider(
+        "Volumen Tratado (m³)",
+        min_value=v_min,
+        max_value=v_max,
+        value=(v_min, v_max)
+    )
 else:
-  st.sidebar.info("No hay columnas categóricas para filtrar.")
+    rango_vol = (v_min, v_max)
+    st.sidebar.write(f"Volumen Tratado: {v_min:,.1f} m³")
 
-# ==========================================
-# RENDERIZADO SEGÚN EL MENÚ IZQUIERDO
-# ==========================================
-render_encabezado_y_pilares()
+# Slider seguro para Caudal de Diseño
+c_min, c_max = float(df["caudal de diseño"].min()), float(df["caudal de diseño"].max())
+if c_min < c_max:
+    rango_cau = st.sidebar.slider(
+        "Caudal de Diseño (l/s)",
+        min_value=c_min,
+        max_value=c_max,
+        value=(c_min, c_max)
+    )
+else:
+    rango_cau = (c_min, c_max)
+    st.sidebar.write(f"Caudal de Diseño: {c_min:,.1f} l/s")
 
+# Filtrado dinámico
+df_filtrado = df.copy()
+if f_id_prestador:
+    df_filtrado = df_filtrado[df_filtrado["ID prestador"].isin(f_id_prestador)]
+if f_prestador:
+    df_filtrado = df_filtrado[df_filtrado["prestador"].isin(f_prestador)]
+if f_depto:
+    df_filtrado = df_filtrado[df_filtrado["departamento"].isin(f_depto)]
+if f_muni:
+    df_filtrado = df_filtrado[df_filtrado["municipio"].isin(f_muni)]
+if f_dane:
+    df_filtrado = df_filtrado[df_filtrado["codigo dane"].isin(f_dane)]
+if f_sistema:
+    df_filtrado = df_filtrado[df_filtrado["nombre del sistema potable"].isin(f_sistema)]
+
+df_filtrado = df_filtrado[
+    (df_filtrado["volumen tratado"].between(rango_vol[0], rango_vol[1])) &
+    (df_filtrado["caudal de diseño"].between(rango_cau[0], rango_cau[1]))
+]
+
+# ---------------------------------------------------------
+# 6. INDICADORES KPI EN LA PANTALLA PRINCIPAL
+# ---------------------------------------------------------
+kpi1, kpi2, kpi3, kpi4 = st.columns(4)
+kpi1.metric("Sistemas Potables", f"{df_filtrado['nombre del sistema potable'].nunique():,}")
+kpi2.metric("Prestadores", f"{df_filtrado['ID prestador'].nunique():,}")
+kpi3.metric("Volumen Total Tratado", f"{df_filtrado['volumen tratado'].sum():,.0f} m³")
+kpi4.metric("Caudal de Diseño Total", f"{df_filtrado['caudal de diseño'].sum():,.1f} l/s")
+
+st.markdown("---")
+
+# ---------------------------------------------------------
+# 7. GRÁFICAS EN LA PANTALLA PRINCIPAL
+# ---------------------------------------------------------
 if df_filtrado.empty:
-  st.warning(
-      "No hay registros que coincidan con los filtros seleccionados en la"
-      " barra lateral."
-  )
-  st.stop()
+    st.warning("⚠️ No hay datos para los filtros seleccionados. Quita alguno de los filtros en la izquierda.")
+else:
+    # Fila 1: 2 Gráficas
+    g1, g2 = st.columns(2)
 
-if seccion_activa == "• 🏠 Todo el Tablero":
-  render_seccion_barras(
-      df_filtrado, columnas_numericas, columnas_categoricas
-  )
-  render_seccion_circular(
-      df_filtrado, columnas_numericas, columnas_categoricas
-  )
-  render_seccion_datos(df_filtrado)
-elif seccion_activa == "• 📊 Indicadores y Barras":
-  render_seccion_barras(
-      df_filtrado, columnas_numericas, columnas_categoricas
-  )
-elif seccion_activa == "• 🥧 Distribución Circular":
-  render_seccion_circular(
-      df_filtrado, columnas_numericas, columnas_categoricas
-  )
-elif seccion_activa == "• 📋 Datos y Descarga":
-  render_seccion_datos(df_filtrado)
+    with g1:
+        st.subheader("📊 Volumen Tratado por Sistema Potable")
+        df_top = df_filtrado.sort_values("volumen tratado", ascending=True).tail(15)
+        fig_bar = px.bar(
+            df_top,
+            x="volumen tratado",
+            y="nombre del sistema potable",
+            color="departamento",
+            orientation="h",
+            text_auto=".2s",
+            hover_data=["ID prestador", "prestador", "municipio", "codigo dane", "caudal de diseño"],
+            labels={
+                "volumen tratado": "Volumen Tratado (m³)",
+                "nombre del sistema potable": "Sistema Potable",
+                "departamento": "Departamento"
+            },
+            color_discrete_sequence=px.colors.qualitative.Prism
+        )
+        fig_bar.update_layout(height=420, margin=dict(l=10, r=10, t=20, b=10))
+        st.plotly_chart(fig_bar, use_container_width=True)
+
+    with g2:
+        st.subheader("⚙️ Relación Caudal de Diseño vs. Volumen Tratado")
+        fig_scatter = px.scatter(
+            df_filtrado,
+            x="caudal de diseño",
+            y="volumen tratado",
+            size="volumen tratado",
+            color="prestador",
+            hover_name="nombre del sistema potable",
+            hover_data=["ID prestador", "departamento", "municipio", "codigo dane"],
+            labels={
+                "caudal de diseño": "Caudal de Diseño (l/s)",
+                "volumen tratado": "Volumen Tratado (m³)",
+                "prestador": "Prestador"
+            },
+            color_discrete_sequence=px.colors.qualitative.Bold
+        )
+        fig_scatter.update_layout(height=420, margin=dict(l=10, r=10, t=20, b=10))
+        st.plotly_chart(fig_scatter, use_container_width=True)
+
+    # Fila 2: 2 Gráficas
+    g3, g4 = st.columns(2)
+
+    with g3:
+        st.subheader("🗺️ Distribución Geográfica (Depto → Municipio → Sistema)")
+        fig_tree = px.treemap(
+            df_filtrado,
+            path=[px.Constant("Total"), "departamento", "municipio", "nombre del sistema potable"],
+            values="volumen tratado",
+            color="caudal de diseño",
+            color_continuous_scale="Blues",
+            hover_data=["codigo dane", "ID prestador", "prestador"],
+            labels={
+                "volumen tratado": "Volumen Tratado (m³)",
+                "caudal de diseño": "Caudal Diseño (l/s)"
+            }
+        )
+        fig_tree.update_layout(height=420, margin=dict(l=10, r=10, t=20, b=10))
+        st.plotly_chart(fig_tree, use_container_width=True)
+
+    with g4:
+        st.subheader("🏢 Caudal de Diseño por Prestador")
+        df_agrupado = df_filtrado.groupby(["ID prestador", "prestador"], as_index=False).agg({
+            "caudal de diseño": "sum",
+            "volumen tratado": "sum"
+        })
+        fig_pie = px.pie(
+            df_agrupado,
+            values="caudal de diseño",
+            names="prestador",
+            hole=0.45,
+            hover_data=["ID prestador", "volumen tratado"],
+            color_discrete_sequence=px.colors.sequential.Blues_r
+        )
+        fig_pie.update_traces(textposition="inside", textinfo="percent+label")
+        fig_pie.update_layout(height=420, margin=dict(l=10, r=10, t=20, b=10))
+        st.plotly_chart(fig_pie, use_container_width=True)
+
+    # ---------------------------------------------------------
+    # 8. TABLA DETALLADA EN LA PANTALLA PRINCIPAL
+    # ---------------------------------------------------------
+    st.subheader("📋 Registro Detallado de Sistemas")
+    st.dataframe(
+        df_filtrado[
+            [
+                "ID prestador",
+                "prestador",
+                "codigo dane",
+                "departamento",
+                "municipio",
+                "nombre del sistema potable",
+                "volumen tratado",
+                "caudal de diseño",
+            ]
+        ],
+        use_container_width=True,
+        hide_index=True
+    )
